@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern Weather App PRO</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Leaflet Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Outfit', 'sans-serif'],
+                    },
+                    colors: {
+                        glass: 'rgba(255, 255, 255, 0.1)',
+                        glassBorder: 'rgba(255, 255, 255, 0.2)',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+
+<body
+    class="bg-gradient-to-br from-gray-900 to-blue-900 min-h-screen text-white font-sans transition-all duration-500 ease-in-out selection:bg-blue-500 selection:text-white"
+    id="body-bg">
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay"
+        class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/60 backdrop-blur-md transition-opacity duration-300">
+        <div class="w-16 h-16 border-4 border-white/20 border-t-blue-400 rounded-full animate-spin mb-4"></div>
+        <p class="text-lg font-medium animate-pulse">Fetching Weather Data...</p>
+    </div>
+
+    <!-- Error Overlay -->
+    <div id="error-overlay"
+        class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/80 backdrop-blur-md hidden transition-opacity duration-300 p-6 text-center">
+        <i class="fas fa-exclamation-triangle text-5xl text-yellow-500 mb-4 animate-bounce"></i>
+        <h2 class="text-2xl font-bold mb-2">Location Not Found</h2>
+        <p class="text-gray-300 mb-6 max-w-md">We couldn't find the location you were looking for. Please check the
+            spelling and try again.</p>
+        <button id="retry-btn"
+            class="px-8 py-3 bg-blue-600 hover:bg-blue-700 rounded-full font-bold transition-transform hover:scale-105 shadow-lg">
+            Try Again
+        </button>
+    </div>
+
+    <!-- Main Container -->
+    <main class="container mx-auto p-4 lg:p-8 max-w-7xl pb-20">
+
+        <!-- Header / Search -->
+        <header class="flex flex-col md:flex-row justify-between items-center gap-4 mb-8">
+            <div
+                class="glass-search w-full md:w-96 flex items-center px-4 py-3 rounded-2xl relative group focus-within:ring-2 focus-within:ring-blue-400/50 transition-all">
+                <i class="fas fa-search text-gray-400 group-focus-within:text-blue-400 transition-colors mr-3"></i>
+                <input type="text" id="city-input" placeholder="Search for location..."
+                    class="bg-transparent border-none outline-none text-white placeholder-gray-400 w-full font-medium">
+            </div>
+
+            <div class="flex items-center gap-3">
+                <button id="geo-btn"
+                    class="p-3 bg-white/10 hover:bg-white/20 rounded-xl transition-all border border-white/10 shadow-lg tooltip-container relative group"
+                    aria-label="Use My Location">
+                    <i class="fas fa-location-crosshairs text-xl group-hover:text-blue-400 transition-colors"></i>
+                </button>
+                <button id="unit-toggle"
+                    class="w-12 h-12 flex items-center justify-center bg-white/10 hover:bg-white/20 rounded-xl font-bold text-lg transition-all border border-white/10 shadow-lg">
+                    °C
+                </button>
+            </div>
+        </header>
+
+        <!-- Dynamic Grid Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Left Column: Current Weather & Forecast -->
+            <div class="lg:col-span-1 flex flex-col gap-6">
+                <!-- Current Weather Card -->
+                <div class="glass-card p-6 md:p-8 rounded-3xl relative overflow-hidden group">
+                    <div
+                        class="absolute top-0 right-0 p-8 opacity-20 group-hover:opacity-30 transition-opacity duration-500 rotate-12 scale-125 pointer-events-none">
+                        <img id="weather-icon-bg" src="" alt="" class="w-32 h-32 object-contain">
+                    </div>
+
+                    <div class="relative z-10">
+                        <div class="flex flex-col">
+                            <h1 id="city-name" class="text-3xl md:text-4xl font-bold tracking-tight mb-1">--</h1>
+                            <p id="date-time" class="text-sm text-gray-300 font-medium tracking-wide mb-6">--</p>
+                        </div>
+
+                        <div class="flex items-center gap-4 mb-6">
+                            <div
+                                class="text-7xl md:text-8xl font-bold tracking-tighter bg-gradient-to-b from-white to-gray-400 bg-clip-text text-transparent">
+                                <span id="temperature">--</span>°
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col gap-1 mb-8">
+                            <p id="condition" class="text-xl font-medium text-blue-200">--</p>
+                            <div class="flex gap-3 text-sm font-medium text-gray-300">
+                                <span>H: <span id="temp-max">--</span>°</span>
+                                <span>L: <span id="temp-min">--</span>°</span>
+                            </div>
+                        </div>
+
+                        <!-- Grid Details -->
+                        <div class="grid grid-cols-2 gap-3">
+                            <div
+                                class="bg-white/5 p-3 rounded-xl flex items-center gap-3 backdrop-blur-sm border border-white/5">
+                                <i class="fas fa-wind text-gray-400"></i>
+                                <div>
+                                    <p class="text-xs text-gray-400">Wind</p>
+                                    <p id="wind-speed" class="font-semibold text-sm">-- km/h</p>
+                                </div>
+                            </div>
+                            <div
+                                class="bg-white/5 p-3 rounded-xl flex items-center gap-3 backdrop-blur-sm border border-white/5">
+                                <i class="fas fa-tint text-blue-400"></i>
+                                <div>
+                                    <p class="text-xs text-gray-400">Humidity</p>
+                                    <p id="humidity" class="font-semibold text-sm">--%</p>
+                                </div>
+                            </div>
+                            <div
+                                class="bg-white/5 p-3 rounded-xl flex items-center gap-3 backdrop-blur-sm border border-white/5">
+                                <i class="fas fa-temperature-half text-orange-400"></i>
+                                <div>
+                                    <p class="text-xs text-gray-400">Feels Like</p>
+                                    <p id="feels-like" class="font-semibold text-sm">--°</p>
+                                </div>
+                            </div>
+                            <div
+                                class="bg-white/5 p-3 rounded-xl flex items-center gap-3 backdrop-blur-sm border border-white/5">
+                                <i class="fas fa-tachometer-alt text-purple-400"></i>
+                                <div>
+                                    <p class="text-xs text-gray-400">Pressure</p>
+                                    <p id="pressure" class="font-semibold text-sm">-- hPa</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5-Day Forecast -->
+                <div class="glass-card p-6 rounded-3xl">
+                    <h3 class="text-lg font-bold mb-4 flex items-center gap-2 opacity-90"><i
+                            class="far fa-calendar-alt text-blue-400"></i> 5-Day Forecast</h3>
+                    <div id="forecast-container" class="flex flex-col gap-3">
+                        <!-- Forecast Items will be injected here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Middle Column: Hourly Chart & Highlights -->
+            <div class="lg:col-span-2 flex flex-col gap-6">
+                <!-- Hourly Chart -->
+                <div class="glass-card p-6 rounded-3xl h-64 md:h-80 flex flex-col">
+                    <h3 class="text-lg font-bold mb-4 flex items-center gap-2 opacity-90"><i
+                            class="fas fa-chart-line text-blue-400"></i> Hourly Trend</h3>
+                    <div class="flex-grow w-full relative">
+                        <canvas id="hourly-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Highlights Grid (Sun, UV, AQI, Map) -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 flex-grow">
+
+                    <!-- Sun Phase -->
+                    <div class="glass-card p-6 rounded-3xl flex flex-col justify-between">
+                        <h3 class="text-sm font-bold text-gray-400 uppercase tracking-wider mb-2">Sun Phase</h3>
+                        <div class="relative w-full h-32 flex justify-center items-end mt-2">
+                            <canvas id="sun-chart" class="w-full h-full"></canvas>
+                            <!-- Baseline -->
+                            <div class="absolute bottom-0 w-full border-b border-white/10"></div>
+                        </div>
+                        <div class="flex justify-between mt-4 text-sm font-medium">
+                            <div class="flex flex-col items-start">
+                                <span class="text-gray-400 text-xs">Sunrise</span>
+                                <span id="sunrise-time">--:--</span>
+                            </div>
+                            <div class="flex flex-col items-end">
+                                <span class="text-gray-400 text-xs">Sunset</span>
+                                <span id="sunset-time">--:--</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- UV Index -->
+                    <div class="glass-card p-6 rounded-3xl flex flex-col justify-between">
+                        <h3 class="text-sm font-bold text-gray-400 uppercase tracking-wider mb-2">UV Index</h3>
+                        <div class="flex-grow flex flex-col items-center justify-center relative mt-2">
+                            <canvas id="uv-gauge" class="w-40 h-24 mb-2"></canvas>
+                            <div class="absolute bottom-6 flex flex-col items-center">
+                                <span id="uv-value" class="text-3xl font-bold">--</span>
+                                <span id="uv-label"
+                                    class="text-xs font-semibold px-2 py-0.5 rounded-full bg-white/10 mt-1">--</span>
+                            </div>
+                        </div>
+                        <p id="uv-msg" class="text-xs text-center text-gray-400 mt-2">--</p>
+                    </div>
+
+                    <!-- AQI -->
+                    <div class="glass-card p-6 rounded-3xl flex flex-col justify-between">
+                        <div class="flex justify-between items-start mb-2">
+                            <h3 class="text-sm font-bold text-gray-400 uppercase tracking-wider">Air Quality</h3>
+                            <span id="aqi-badge"
+                                class="px-2 py-1 bg-green-500/20 text-green-400 text-xs font-bold rounded-md">--</span>
+                        </div>
+                        <div class="flex-grow flex flex-col items-center justify-center relative mt-2">
+                            <canvas id="aqi-gauge" class="w-40 h-24 mb-2"></canvas>
+                            <div class="absolute bottom-6 flex flex-col items-center">
+                                <span id="aqi-value" class="text-3xl font-bold">--</span>
+                            </div>
+                        </div>
+                        <p id="aqi-msg" class="text-xs text-center text-gray-400 mt-2">--</p>
+                    </div>
+
+                    <!-- Mini Rain Radar Map -->
+                    <div class="glass-card p-1 rounded-3xl relative overflow-hidden group min-h-[200px]">
+                        <div
+                            class="absolute top-3 left-3 z-[400] bg-black/50 backdrop-blur px-2 py-1 rounded-lg text-xs font-bold border border-white/10 pointer-events-none flex items-center gap-1">
+                            <i class="fas fa-umbrella text-blue-400"></i> Radar
+                        </div>
+                        <div id="map"
+                            class="w-full h-full rounded-[20px] z-0 opacity-80 hover:opacity-100 transition-opacity">
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
